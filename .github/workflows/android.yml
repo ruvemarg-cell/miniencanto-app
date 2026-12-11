@@ -1,0 +1,50 @@
+name: App de Android
+
+# Se arma sola cada vez que el Publicador publica una versión nueva
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Firma de la app
+        working-directory: android
+        env:
+          FIRMA: ${{ vars.FIRMA_ANDROID }}
+        run: |
+          if [ -z "$FIRMA" ]; then echo "Falta la firma (la sube el Publicador)"; exit 1; fi
+          echo "$FIRMA" | base64 -d > firma.jks
+      - name: Versión
+        id: v
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          if [ -z "$TAG" ]; then TAG=$(gh release view --json tagName -q .tagName -R "$GITHUB_REPOSITORY" || echo v1.0.0); fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ver=${TAG#v}" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Armar el APK
+        working-directory: android
+        env:
+          FIRMA_CLAVE: ${{ vars.FIRMA_CLAVE }}
+        run: gradle :app:assembleRelease -PverName=${{ steps.v.outputs.ver }} -Prepo=${{ github.repository }} --no-daemon
+      - name: Subir a la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk MiniEncanto.apk
+          gh release upload "${{ steps.v.outputs.tag }}" MiniEncanto.apk --clobber -R "$GITHUB_REPOSITORY"

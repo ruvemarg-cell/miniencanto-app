@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<title>Mini Encanto</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="splash"><img src="icono.png" alt=""><div class="brand"><b>MINI</b><span>ENCANTO</span></div><div class="bar"><i></i></div></div>
+<header id="top">
+  <canvas id="stars"></canvas>
+  <div class="row">
+    <img class="ico" src="icono.png" alt="">
+    <div class="brand"><b>MINI</b><span>ENCANTO</span></div>
+    <button id="syncBtn" class="sync off" aria-label="Sincronización"><svg viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.5 18Z"/></svg><i></i></button>
+  </div>
+  <h1 id="pageTitle">calculadora de precios</h1>
+  <div class="line"><span></span></div>
+</header>
+<main id="main"></main>
+<nav id="tabs"></nav>
+<div id="sheet" hidden><div class="scrim"></div><div class="panel"><div class="grab"></div><div class="body"></div></div></div>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

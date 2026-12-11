@@ -1,0 +1,49 @@
+plugins { id 'com.android.application' }
+
+// La versión sale del tag de GitHub (v1.4.0) que crea el Publicador
+def verName = (project.findProperty('verName') ?: '1.4.0').toString()
+def parts = verName.tokenize('.').collect { it.isInteger() ? it.toInteger() : 0 }
+while (parts.size() < 3) parts << 0
+def verCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
+def repo = (project.findProperty('repo') ?: System.getenv('GITHUB_REPOSITORY') ?: '').toString()
+
+android {
+    namespace 'ar.com.miniencanto.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ar.com.miniencanto.app'
+        minSdk 24
+        targetSdk 34
+        versionCode verCode
+        versionName verName
+        buildConfigField 'String', 'REPO', '"' + repo + '"'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            def ks = file('../firma.jks')
+            if (ks.exists()) {
+                storeFile ks
+                storePassword System.getenv('FIRMA_CLAVE') ?: 'miniencanto'
+                keyAlias 'miniencanto'
+                keyPassword System.getenv('FIRMA_CLAVE') ?: 'miniencanto'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.work:work-runtime:2.9.1'
+}

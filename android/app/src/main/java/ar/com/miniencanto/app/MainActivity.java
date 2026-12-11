@@ -289,5 +289,29 @@ public class MainActivity extends Activity {
         // Datos para el aviso en segundo plano (cada ~15 minutos, con la app cerrada)
         @JavascriptInterface public void setSyncInfo(String json) { Avisos.guardarInfo(MainActivity.this, json); }
         @JavascriptInterface public double seen() { return Avisos.visto(MainActivity.this); }
+        // Busca la última versión sin usar la API de GitHub (que tiene límite de consultas por wifi)
+        @JavascriptInterface public void checkLatest() {
+            new Thread(() -> {
+                JSONObject o = new JSONObject();
+                try {
+                    String repo = BuildConfig.REPO;
+                    HttpURLConnection c = (HttpURLConnection) new URL("https://github.com/" + repo + "/releases/latest").openConnection();
+                    c.setInstanceFollowRedirects(false); c.setConnectTimeout(15000); c.setReadTimeout(15000);
+                    c.getResponseCode();
+                    String loc = c.getHeaderField("Location"); c.disconnect();
+                    if (loc == null || !loc.contains("/releases/tag/")) throw new Exception("sin versiones");
+                    String tag = Uri.decode(loc.substring(loc.lastIndexOf("/releases/tag/") + 14));
+                    String apk = "https://github.com/" + repo + "/releases/download/" + tag + "/MiniEncanto.apk";
+                    HttpURLConnection h = (HttpURLConnection) new URL(apk).openConnection();
+                    h.setRequestMethod("HEAD"); h.setInstanceFollowRedirects(false); h.setConnectTimeout(15000); h.setReadTimeout(15000);
+                    int code = h.getResponseCode(); h.disconnect();
+                    o.put("tag", tag);
+                    o.put("apk", code >= 300 && code < 400 || code == 200 ? apk : "");
+                } catch (Exception e) {
+                    try { o.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) { }
+                }
+                js("window.__native.onLatest(" + JSONObject.quote(o.toString()) + ")");
+            }).start();
+        }
     }
 }

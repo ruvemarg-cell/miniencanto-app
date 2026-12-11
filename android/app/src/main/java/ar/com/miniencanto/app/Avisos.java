@@ -83,6 +83,51 @@ public class Avisos {
         return Double.longBitsToDouble(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("seen", Double.doubleToLongBits(0)));
     }
 
+    // Última versión publicada: {tag, apk} (apk vacío si todavía no está armada). Sin la API de GitHub.
+    static String[] ultimaVersion(String repo) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://github.com/" + repo + "/releases/latest").openConnection();
+        c.setInstanceFollowRedirects(false); c.setConnectTimeout(15000); c.setReadTimeout(15000);
+        c.getResponseCode();
+        String loc = c.getHeaderField("Location"); c.disconnect();
+        if (loc == null || !loc.contains("/releases/tag/")) throw new Exception("sin versiones");
+        String tag = android.net.Uri.decode(loc.substring(loc.lastIndexOf("/releases/tag/") + 14));
+        String apk = "https://github.com/" + repo + "/releases/download/" + tag + "/MiniEncanto.apk";
+        HttpURLConnection h = (HttpURLConnection) new URL(apk).openConnection();
+        h.setRequestMethod("HEAD"); h.setInstanceFollowRedirects(false); h.setConnectTimeout(15000); h.setReadTimeout(15000);
+        int code = h.getResponseCode(); h.disconnect();
+        return new String[]{tag, (code == 200 || (code >= 300 && code < 400)) ? apk : ""};
+    }
+    static int[] partes(String v) {
+        String[] a = v.replaceAll("^[vV]", "").split("\\.");
+        int[] r = new int[3];
+        for (int i = 0; i < 3 && i < a.length; i++) { try { r[i] = Integer.parseInt(a[i].replaceAll("[^0-9]", "")); } catch (Exception ignored) { } }
+        return r;
+    }
+    static boolean esMayor(String a, String b) {
+        int[] x = partes(a), y = partes(b);
+        for (int i = 0; i < 3; i++) if (x[i] != y[i]) return x[i] > y[i];
+        return false;
+    }
+    static void revisarVersion(Context c) {
+        try {
+            SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String[] u = ultimaVersion(BuildConfig.REPO);
+            if (u[1].isEmpty() || !esMayor(u[0], BuildConfig.VERSION_NAME)) return;
+            if (u[0].equals(p.getString("verAvisada", ""))) return;   // un solo aviso por versión
+            p.edit().putString("verAvisada", u[0]).apply();
+            Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("actualizar", true);
+            PendingIntent pi = PendingIntent.getActivity(c, 1, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            canal(c);
+            if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+            NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANAL)
+                    .setSmallIcon(R.drawable.ic_notif).setColor(0xFF1646AA)
+                    .setContentTitle("Hay una versión nueva de Mini Encanto (" + u[0].replaceAll("^[vV]", "") + ")")
+                    .setContentText("Tocá para actualizar. Tus datos no se tocan.")
+                    .setAutoCancel(true).setContentIntent(pi);
+            NotificationManagerCompat.from(c).notify(99001, b.build());
+        } catch (Exception ignored) { }
+    }
+
     static boolean quiere(JSONObject e, JSONObject pref) {
         String col = e.optString("col");
         if (col.equals("aviso")) return pref.optBoolean("avisos", true);
@@ -99,6 +144,7 @@ public class Avisos {
         public Result doWork() {
             Context c = getApplicationContext();
             SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            revisarVersion(c);
             try {
                 JSONObject info = new JSONObject(p.getString("info", "{}"));
                 JSONObject cr = info.optJSONObject("creds");

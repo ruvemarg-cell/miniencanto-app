@@ -119,6 +119,14 @@ public class MainActivity extends Activity {
         catch (Exception e) { Toast.makeText(this, "No pude abrir el enlace", Toast.LENGTH_SHORT).show(); }
     }
 
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        // vino desde el aviso "Hay una versión nueva": buscarla y bajarla ya
+        if (i != null && i.getBooleanExtra("actualizar", false)) js("window.__native.forceUpdate && window.__native.forceUpdate()");
+    }
+
     void js(String code) { ui.post(() -> web.evaluateJavascript(code, null)); }
 
     @Override
@@ -294,19 +302,8 @@ public class MainActivity extends Activity {
             new Thread(() -> {
                 JSONObject o = new JSONObject();
                 try {
-                    String repo = BuildConfig.REPO;
-                    HttpURLConnection c = (HttpURLConnection) new URL("https://github.com/" + repo + "/releases/latest").openConnection();
-                    c.setInstanceFollowRedirects(false); c.setConnectTimeout(15000); c.setReadTimeout(15000);
-                    c.getResponseCode();
-                    String loc = c.getHeaderField("Location"); c.disconnect();
-                    if (loc == null || !loc.contains("/releases/tag/")) throw new Exception("sin versiones");
-                    String tag = Uri.decode(loc.substring(loc.lastIndexOf("/releases/tag/") + 14));
-                    String apk = "https://github.com/" + repo + "/releases/download/" + tag + "/MiniEncanto.apk";
-                    HttpURLConnection h = (HttpURLConnection) new URL(apk).openConnection();
-                    h.setRequestMethod("HEAD"); h.setInstanceFollowRedirects(false); h.setConnectTimeout(15000); h.setReadTimeout(15000);
-                    int code = h.getResponseCode(); h.disconnect();
-                    o.put("tag", tag);
-                    o.put("apk", code >= 300 && code < 400 || code == 200 ? apk : "");
+                    String[] u = Avisos.ultimaVersion(BuildConfig.REPO);
+                    o.put("tag", u[0]); o.put("apk", u[1]);
                 } catch (Exception e) {
                     try { o.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) { }
                 }
